@@ -1,0 +1,2039 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#0f4c81" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>Control de Botiquines</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest" crossorigin="anonymous"></script>
+    <!-- jsPDF para generación directa de PDF en móvil y tablet -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: contain;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+        @keyframes slideDown {
+            from { opacity: 0; transform: translateY(-6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-slide-down {
+            animation: slideDown 0.18s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="bg-[#f8fafc] text-slate-800 min-h-screen flex flex-col select-none">
+
+    <!-- ENCABEZADO SUPERIOR FIJO EN AZUL MÉDICO (#0f4c81) -->
+    <header class="bg-[#0f4c81] text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-5xl mx-auto px-4 pt-3 pb-2.5 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="bg-white/15 p-2 rounded-xl shrink-0">
+                    <i data-lucide="cross" class="w-6 h-6 text-white"></i>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-baseline gap-2 flex-wrap">
+                        <h1 class="text-lg sm:text-xl font-extrabold leading-tight tracking-tight truncate">Control de Botiquines</h1>
+                        <span class="text-[11px] font-medium text-sky-200/80 whitespace-nowrap">Ideada por Eduardo Ugete</span>
+                    </div>
+                    <p id="header-progress" class="text-xs text-sky-100 font-medium">0/16 revisados</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <button type="button" onclick="openShareModal()" class="px-3 py-2 bg-[#10b981] hover:bg-emerald-600 active:scale-95 text-white rounded-xl transition flex items-center gap-1.5 text-xs sm:text-sm font-extrabold shadow-sm" title="Compartir o instalar aplicación">
+                    <i data-lucide="share-2" class="w-4 h-4"></i>
+                    <span>Compartir App</span>
+                </button>
+                <button type="button" onclick="openConfigModal()" class="px-3 py-2 bg-white/15 hover:bg-white/25 active:scale-95 rounded-xl transition flex items-center gap-1.5 text-xs sm:text-sm font-semibold" title="Gestionar botiquines y productos">
+                    <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Gestionar</span>
+                </button>
+                <button type="button" onclick="openResetModal()" class="p-2 bg-[#ef4444] hover:bg-red-600 active:scale-95 rounded-xl transition flex items-center gap-1.5 text-xs sm:text-sm font-bold shadow-sm" title="Reiniciar revisión actual">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                    <span class="hidden md:inline">Reiniciar</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- NAVEGACIÓN SUPERIOR DE 3 PESTAÑAS PRINCIPALES -->
+        <nav class="bg-[#0a3861] border-t border-white/10">
+            <div class="max-w-5xl mx-auto px-2 sm:px-4 grid grid-cols-3 gap-1 py-1.5">
+                <button type="button" onclick="switchMainTab('revision')" id="top-tab-revision" class="py-2.5 px-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition bg-white text-[#0f4c81] shadow-sm">
+                    <i data-lucide="clipboard-check" class="w-4 h-4 shrink-0"></i>
+                    <span>Revisión</span>
+                </button>
+
+                <button type="button" onclick="switchMainTab('pedido')" id="top-tab-pedido" class="py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition text-sky-100 hover:bg-white/10">
+                    <i data-lucide="shopping-bag" class="w-4 h-4 shrink-0"></i>
+                    <span>Pedido Total</span>
+                    <span id="badge-pedido-count" class="bg-[#ef4444] text-white text-[11px] font-extrabold px-1.5 py-0.5 rounded-full hidden">0</span>
+                </button>
+
+                <button type="button" onclick="switchMainTab('historial')" id="top-tab-historial" class="py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition text-sky-100 hover:bg-white/10">
+                    <i data-lucide="history" class="w-4 h-4 shrink-0"></i>
+                    <span>Historial</span>
+                    <span id="badge-historial-count" class="bg-white/20 text-white text-[11px] font-extrabold px-1.5 py-0.5 rounded-full">0</span>
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <!-- CONTENEDOR PRINCIPAL -->
+    <main class="flex-1 max-w-5xl w-full mx-auto p-3 sm:p-5 pb-12">
+
+        <!-- ===================================================================
+             PESTAÑA 1: REVISIÓN DE BOTIQUINES
+        ==================================================================== -->
+        <section id="view-revision" class="space-y-4">
+
+            <!-- Tarjeta de Control y Selector de Botiquín -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-4 space-y-3.5">
+
+                <!-- Barra de progreso general -->
+                <div class="space-y-1.5">
+                    <div class="flex items-center justify-between text-xs font-bold">
+                        <span class="text-slate-600 uppercase tracking-wider">Progreso de revisión</span>
+                        <span id="progress-text" class="text-[#0f4c81]">0/16 revisados (0%)</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden border border-slate-200/60">
+                        <div id="progress-bar" class="h-full bg-[#10b981] transition-all duration-300 rounded-full" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- Selector Desplegable Grande + Botones CRUD de Botiquín -->
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                    <div class="relative flex-1">
+                        <select id="kit-select" onchange="selectKit(parseInt(this.value, 10))" class="w-full appearance-none bg-slate-50 border-2 border-[#0f4c81]/30 focus:border-[#0f4c81] rounded-xl pl-4 pr-10 py-3 text-base sm:text-lg font-extrabold text-slate-900 outline-none transition cursor-pointer"></select>
+                        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-[#0f4c81]">
+                            <i data-lucide="chevrons-up-down" class="w-5 h-5"></i>
+                        </div>
+                    </div>
+
+                    <!-- Botones de gestión rápida de botiquines -->
+                    <div class="flex items-center justify-end gap-2 shrink-0">
+                        <button type="button" onclick="openNewKitModal()" class="flex-1 sm:flex-none px-3.5 py-3 bg-[#0f4c81] hover:bg-[#0a3861] active:scale-95 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition shadow-sm">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            <span>Nuevo Botiquín</span>
+                        </button>
+                        <button type="button" onclick="openRenameKitModal()" class="p-3 bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 rounded-xl transition" title="Editar nombre del botiquín actual">
+                            <i data-lucide="pencil" class="w-5 h-5"></i>
+                        </button>
+                        <button type="button" onclick="openDeleteKitModal()" id="btn-delete-kit" class="p-3 bg-red-50 hover:bg-red-100 active:scale-95 text-[#ef4444] rounded-xl transition" title="Eliminar botiquín actual">
+                            <i data-lucide="trash-2" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Chips rápidos horizontales de todos los botiquines -->
+                <div id="kit-chips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1 pb-0.5"></div>
+
+                <!-- Botones Anterior / Siguiente + Marcar todo como SÍ -->
+                <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="prevKit()" id="btn-prev-kit" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 disabled:opacity-40 active:scale-95 rounded-xl text-xs sm:text-sm font-bold text-slate-700 flex items-center gap-1 transition" disabled>
+                            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                            <span>Anterior</span>
+                        </button>
+                        <button type="button" onclick="nextKit()" id="btn-next-kit" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 disabled:opacity-40 active:scale-95 rounded-xl text-xs sm:text-sm font-bold text-slate-700 flex items-center gap-1 transition">
+                            <span>Siguiente</span>
+                            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+
+                    <button type="button" onclick="markAllYes()" class="px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-[#10b981] border border-emerald-200 active:scale-95 rounded-xl text-xs sm:text-sm font-extrabold flex items-center gap-1.5 transition">
+                        <i data-lucide="check-check" class="w-4 h-4"></i>
+                        <span>Marcar todo como SÍ</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Lista de Productos del Botiquín Actual -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 overflow-hidden">
+                <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span id="kit-position-badge" class="bg-[#0f4c81] text-white text-xs font-extrabold px-2.5 py-1 rounded-lg shrink-0">#1 de 16</span>
+                        <h2 id="active-kit-heading" class="text-base sm:text-lg font-extrabold text-slate-900 truncate">SEGURIDAD</h2>
+                    </div>
+                    <button type="button" onclick="openAddProductModal()" class="text-xs font-bold text-[#0f4c81] hover:underline flex items-center gap-1 shrink-0">
+                        <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                        <span>Añadir producto</span>
+                    </button>
+                </div>
+
+                <div id="items-list" class="divide-y divide-slate-100"></div>
+
+                <!-- Pie de tarjeta de revisión -->
+                <div class="bg-slate-50 px-4 py-3.5 border-t border-slate-200 flex items-center justify-between gap-3">
+                    <div id="active-kit-footer-status" class="text-xs sm:text-sm font-bold text-slate-600">
+                        <span class="text-slate-500">Marcados: 0 de 11</span>
+                    </div>
+                    <button type="button" onclick="nextKit()" id="btn-footer-next" class="px-4 py-2.5 bg-[#0f4c81] hover:bg-[#0a3861] active:scale-95 text-white rounded-xl text-xs sm:text-sm font-extrabold flex items-center gap-1.5 transition shadow-sm">
+                        <span>Siguiente botiquín</span>
+                        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================================
+             PESTAÑA 2: PEDIDO TOTAL Y GUARDAR REVISIÓN EN HISTORIAL
+        ==================================================================== -->
+        <section id="view-pedido" class="hidden space-y-4">
+
+            <!-- Cabecera de Resumen Total y Acciones -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 overflow-hidden">
+                <div class="bg-[#0f4c81] text-white p-4 sm:p-5">
+                    <div class="flex items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-lg sm:text-xl font-extrabold">Pedido Total Consolidado</h2>
+                            <p id="pedido-subtitle" class="text-xs sm:text-sm text-sky-100 mt-0.5">0 de 16 botiquines revisados completamente</p>
+                        </div>
+                        <div class="bg-white text-[#0f4c81] px-3.5 py-2 rounded-2xl text-center shrink-0 shadow-sm">
+                            <span id="pedido-grand-total" class="block text-xl sm:text-2xl font-black leading-none">0</span>
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider">Unidades</span>
+                        </div>
+                    </div>
+
+                    <!-- Botón Principal Destacado: Guardar Revisión en Historial -->
+                    <div class="mt-4">
+                        <button type="button" onclick="openSaveHistoryModal()" class="w-full py-3.5 px-4 bg-[#10b981] hover:bg-emerald-600 active:scale-[0.99] text-white rounded-xl text-sm sm:text-base font-extrabold flex items-center justify-center gap-2 transition shadow-md">
+                            <i data-lucide="save" class="w-5 h-5"></i>
+                            <span>Guardar Revisión en Historial</span>
+                        </button>
+                    </div>
+
+                    <!-- Botones secundarios: Copiar WhatsApp/Email y Descargar CSV -->
+                    <div class="grid grid-cols-2 gap-2.5 mt-2.5">
+                        <button type="button" onclick="copyOrderToClipboard()" class="py-2.5 px-3 bg-white/15 hover:bg-white/25 active:scale-95 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition">
+                            <i data-lucide="copy" class="w-4 h-4 shrink-0"></i>
+                            <span>Copiar WhatsApp / Email</span>
+                        </button>
+                        <button type="button" onclick="exportToCSV()" class="py-2.5 px-3 bg-white/15 hover:bg-white/25 active:scale-95 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition">
+                            <i data-lucide="file-spreadsheet" class="w-4 h-4 shrink-0"></i>
+                            <span>Descargar CSV</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Lista detallada de artículos a solicitar -->
+                <div id="pedido-list" class="divide-y divide-slate-100"></div>
+            </div>
+        </section>
+
+        <!-- ===================================================================
+             PESTAÑA 3: HISTORIAL DE REVISIONES Y EXPORTACIÓN PDF
+        ==================================================================== -->
+        <section id="view-historial" class="hidden space-y-4">
+
+            <!-- Encabezado del Historial -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">Historial de Revisiones</h2>
+                    <p class="text-xs sm:text-sm text-slate-500">Registro guardado con fecha, hora y desglose completo por botiquín</p>
+                </div>
+                <button type="button" onclick="downloadAllHistoryPDF()" id="btn-download-all-pdf" class="px-4 py-2.5 bg-[#0f4c81] hover:bg-[#0a3861] disabled:opacity-40 active:scale-95 text-white rounded-xl text-xs sm:text-sm font-extrabold flex items-center gap-2 transition shadow-sm" disabled>
+                    <i data-lucide="file-down" class="w-4 h-4"></i>
+                    <span>PDF Historial Completo</span>
+                </button>
+            </div>
+
+            <!-- Lista cronológica de registros guardados -->
+            <div id="historial-list" class="space-y-3.5"></div>
+        </section>
+
+    </main>
+
+    <!-- NOTIFICACIÓN FLOTANTE (TOAST) -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 text-sm font-semibold z-50 transition-all duration-300 opacity-0 pointer-events-none translate-y-4 max-w-[92vw]">
+        <i data-lucide="check-circle-2" class="w-5 h-5 text-[#10b981] shrink-0"></i>
+        <span id="toast-message" class="truncate">Acción completada</span>
+    </div>
+
+    <!-- =======================================================================
+         MODALES PERSONALIZADOS (SIN alert() NI confirm())
+    ======================================================================== -->
+
+    <!-- MODAL: AÑADIR NUEVO BOTIQUÍN -->
+    <div id="modal-new-kit" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-lg font-extrabold text-slate-900">Añadir Nuevo Botiquín</h3>
+                <button type="button" onclick="closeModal('modal-new-kit')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <p class="text-sm text-slate-500 mb-3">Introduce el nombre o ubicación del nuevo botiquín:</p>
+            <input type="text" id="input-new-kit-name" onkeydown="if(event.key==='Enter') createNewKit()" class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-[#0f4c81] outline-none font-bold text-slate-900" placeholder="Ej. ALMACÉN FRÍO" />
+            <div class="flex justify-end gap-2 mt-5">
+                <button type="button" onclick="closeModal('modal-new-kit')" class="px-4 py-2.5 rounded-xl font-bold text-slate-600 hover:bg-slate-100">Cancelar</button>
+                <button type="button" onclick="createNewKit()" class="px-5 py-2.5 rounded-xl font-extrabold bg-[#0f4c81] hover:bg-[#0a3861] text-white shadow-sm">Añadir Botiquín</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: RENOMBRAR BOTIQUÍN ACTUAL -->
+    <div id="modal-rename-kit" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-lg font-extrabold text-slate-900">Editar Nombre de Botiquín</h3>
+                <button type="button" onclick="closeModal('modal-rename-kit')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <input type="text" id="input-rename-kit" onkeydown="if(event.key==='Enter') saveRenameKit()" class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-[#0f4c81] outline-none font-bold text-slate-900" />
+            <div class="flex justify-end gap-2 mt-5">
+                <button type="button" onclick="closeModal('modal-rename-kit')" class="px-4 py-2.5 rounded-xl font-bold text-slate-600 hover:bg-slate-100">Cancelar</button>
+                <button type="button" onclick="saveRenameKit()" class="px-5 py-2.5 rounded-xl font-extrabold bg-[#0f4c81] hover:bg-[#0a3861] text-white shadow-sm">Guardar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: ELIMINAR BOTIQUÍN ACTUAL -->
+    <div id="modal-delete-kit" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200">
+            <div class="flex items-center gap-3 text-[#ef4444] mb-3">
+                <div class="bg-red-100 p-2.5 rounded-xl">
+                    <i data-lucide="trash-2" class="w-6 h-6"></i>
+                </div>
+                <h3 class="text-lg font-extrabold text-slate-900">¿Eliminar este botiquín?</h3>
+            </div>
+            <p id="delete-kit-message" class="text-sm text-slate-600 leading-relaxed mb-5">
+                ¿Seguro que quieres eliminar este botiquín?
+            </p>
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="closeModal('modal-delete-kit')" class="px-4 py-2.5 rounded-xl font-bold text-slate-600 hover:bg-slate-100">Cancelar</button>
+                <button type="button" onclick="confirmDeleteKit()" class="px-5 py-2.5 rounded-xl font-extrabold bg-[#ef4444] hover:bg-red-600 text-white shadow-sm">Sí, eliminar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: AÑADIR NUEVO PRODUCTO RÁPIDO -->
+    <div id="modal-add-product" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-lg font-extrabold text-slate-900">Añadir Producto Base</h3>
+                <button type="button" onclick="closeModal('modal-add-product')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <p class="text-sm text-slate-500 mb-3">Este producto se añadirá automáticamente a todos los botiquines:</p>
+            <input type="text" id="input-quick-product" onkeydown="if(event.key==='Enter') confirmQuickAddProduct()" class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-[#0f4c81] outline-none font-bold text-slate-900" placeholder="Ej. Manta térmica" />
+            <div class="flex justify-end gap-2 mt-5">
+                <button type="button" onclick="closeModal('modal-add-product')" class="px-4 py-2.5 rounded-xl font-bold text-slate-600 hover:bg-slate-100">Cancelar</button>
+                <button type="button" onclick="confirmQuickAddProduct()" class="px-5 py-2.5 rounded-xl font-extrabold bg-[#0f4c81] hover:bg-[#0a3861] text-white shadow-sm">Añadir Producto</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: GUARDAR REVISIÓN EN HISTORIAL -->
+    <div id="modal-save-history" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200">
+            <div class="flex items-center gap-3 text-[#0f4c81] mb-3">
+                <div class="bg-sky-100 p-2.5 rounded-xl">
+                    <i data-lucide="save" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h3 class="text-lg font-extrabold text-slate-900">Guardar Revisión en Historial</h3>
+                    <p id="save-history-datetime" class="text-xs font-semibold text-slate-500"></p>
+                </div>
+            </div>
+
+            <div id="save-history-summary-box" class="bg-slate-50 border border-slate-200 rounded-xl p-3 mb-4 text-xs sm:text-sm text-slate-700 space-y-1"></div>
+
+            <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1.5">
+                Nota u observaciones (opcional)
+            </label>
+            <textarea id="input-history-note" rows="2" class="w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 focus:border-[#0f4c81] outline-none text-sm text-slate-800 mb-4" placeholder="Ej. Revisión mensual realizada por turno de mañana..."></textarea>
+
+            <label class="flex items-start gap-2.5 p-3 rounded-xl bg-amber-50 border border-amber-200 cursor-pointer mb-5">
+                <input type="checkbox" id="checkbox-reset-after-save" checked class="mt-0.5 w-4 h-4 accent-[#0f4c81] rounded" />
+                <span class="text-xs sm:text-sm font-semibold text-slate-800 leading-snug">
+                    Reiniciar estados actuales a cero después de guardar (listo para la próxima revisión)
+                </span>
+            </label>
+
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="closeModal('modal-save-history')" class="px-4 py-2.5 rounded-xl font-bold text-slate-600 hover:bg-slate-100">Cancelar</button>
+                <button type="button" onclick="confirmSaveHistory()" class="px-5 py-2.5 rounded-xl font-extrabold bg-[#10b981] hover:bg-emerald-600 text-white shadow-sm">Guardar Registro</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: ELIMINAR REGISTRO DEL HISTORIAL -->
+    <div id="modal-delete-history" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200">
+            <div class="flex items-center gap-3 text-[#ef4444] mb-3">
+                <div class="bg-red-100 p-2.5 rounded-xl">
+                    <i data-lucide="alert-circle" class="w-6 h-6"></i>
+                </div>
+                <h3 class="text-lg font-extrabold text-slate-900">¿Borrar este registro histórico?</h3>
+            </div>
+            <p class="text-sm text-slate-600 mb-5">Esta acción eliminará permanentemente esta revisión guardada del historial.</p>
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="closeModal('modal-delete-history')" class="px-4 py-2.5 rounded-xl font-bold text-slate-600 hover:bg-slate-100">Cancelar</button>
+                <button type="button" onclick="confirmDeleteHistoryRecord()" class="px-5 py-2.5 rounded-xl font-extrabold bg-[#ef4444] hover:bg-red-600 text-white shadow-sm">Eliminar registro</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: REINICIAR REVISIÓN ACTUAL -->
+    <div id="modal-reset" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200">
+            <div class="flex items-center gap-3 text-[#ef4444] mb-3">
+                <div class="bg-red-100 p-2.5 rounded-xl">
+                    <i data-lucide="rotate-ccw" class="w-6 h-6"></i>
+                </div>
+                <h3 class="text-lg font-extrabold text-slate-900">¿Reiniciar revisión actual?</h3>
+            </div>
+            <p class="text-sm text-slate-600 leading-relaxed mb-5">
+                Se limpiarán todas las respuestas (<strong>SÍ / NO</strong>) y cantidades de la revisión en curso. Los registros ya guardados en el <strong>Historial</strong> no se verán afectados.
+            </p>
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="closeModal('modal-reset')" class="px-4 py-2.5 rounded-xl font-bold text-slate-600 hover:bg-slate-100">Cancelar</button>
+                <button type="button" onclick="confirmResetCurrent()" class="px-5 py-2.5 rounded-xl font-extrabold bg-[#ef4444] hover:bg-red-600 text-white shadow-sm">Sí, reiniciar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: GESTIONAR BOTIQUINES Y PRODUCTOS BASE -->
+    <div id="modal-config" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+            <div class="p-4 sm:p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <div>
+                    <h3 class="text-lg font-extrabold text-slate-900">Gestionar Botiquines y Productos</h3>
+                    <p class="text-xs text-slate-500">Añade, edita o elimina botiquines y artículos base</p>
+                </div>
+                <button type="button" onclick="closeModal('modal-config')" class="p-2 text-slate-400 hover:text-slate-600 rounded-xl">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-4 sm:p-5 overflow-y-auto space-y-6 flex-1">
+                <!-- Gestión de Botiquines -->
+                <div>
+                    <div class="flex items-center justify-between mb-2.5">
+                        <h4 class="text-xs font-extrabold uppercase tracking-wider text-[#0f4c81]">Botiquines (<span id="config-kits-count">16</span>)</h4>
+                    </div>
+                    <div id="config-kits-list" class="space-y-2 mb-3"></div>
+                    <div class="flex gap-2">
+                        <input type="text" id="config-new-kit-input" placeholder="Nuevo botiquín (ej. TALLER)..." class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:border-[#0f4c81] outline-none" />
+                        <button type="button" onclick="addKitFromConfig()" class="px-4 py-2.5 bg-[#0f4c81] hover:bg-[#0a3861] text-white rounded-xl text-sm font-bold flex items-center gap-1 shrink-0">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            <span>Añadir</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Gestión de Productos Base -->
+                <div class="pt-4 border-t border-slate-200">
+                    <div class="flex items-center justify-between mb-2.5">
+                        <h4 class="text-xs font-extrabold uppercase tracking-wider text-[#0f4c81]">Productos Base (<span id="config-items-count">11</span>)</h4>
+                    </div>
+                    <div id="config-items-list" class="space-y-2 mb-3"></div>
+                    <div class="flex gap-2">
+                        <input type="text" id="config-new-item-input" placeholder="Nuevo producto (ej. Termómetro)..." class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:border-[#0f4c81] outline-none" />
+                        <button type="button" onclick="addItemFromConfig()" class="px-4 py-2.5 bg-[#0f4c81] hover:bg-[#0a3861] text-white rounded-xl text-sm font-bold flex items-center gap-1 shrink-0">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            <span>Añadir</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Copia de Seguridad / Transferir Datos (.json) -->
+                <div class="pt-4 border-t border-slate-200">
+                    <div class="mb-2.5">
+                        <h4 class="text-xs font-extrabold uppercase tracking-wider text-[#0f4c81]">Copia de Seguridad / Transferir Datos</h4>
+                        <p class="text-xs text-slate-500 mt-0.5">Exporta o importa tus botiquines, productos e historial entre tu móvil y tablet</p>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <button type="button" onclick="exportBackupJSON()" class="py-2.5 px-3.5 bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition border border-slate-200">
+                            <i data-lucide="download" class="w-4 h-4 text-[#0f4c81]"></i>
+                            <span>Exportar datos (.json)</span>
+                        </button>
+                        <button type="button" onclick="triggerImportBackupJSON()" class="py-2.5 px-3.5 bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition border border-slate-200">
+                            <i data-lucide="upload" class="w-4 h-4 text-[#10b981]"></i>
+                            <span>Importar datos (.json)</span>
+                        </button>
+                        <input type="file" id="input-import-json" accept=".json,application/json" class="hidden" onchange="handleImportBackupJSON(event)" />
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-4 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+                <button type="button" onclick="restoreFactoryDefaults()" class="text-xs font-bold text-[#ef4444] hover:underline px-2 py-1">
+                    Restaurar valores iniciales
+                </button>
+                <button type="button" onclick="saveConfigModal()" class="px-5 py-2.5 bg-[#0f4c81] hover:bg-[#0a3861] text-white rounded-xl text-sm font-extrabold shadow-sm">
+                    Guardar cambios
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: COMPARTIR / INSTALAR APP -->
+    <div id="modal-share" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+            <div class="p-4 sm:p-5 border-b border-slate-200 flex items-center justify-between bg-[#0f4c81] text-white">
+                <div class="flex items-center gap-2.5">
+                    <div class="bg-white/15 p-2 rounded-xl">
+                        <i data-lucide="share-2" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-extrabold leading-tight">Compartir / Instalar App</h3>
+                        <p class="text-xs text-sky-100">Envía la aplicación a otras tiendas o instálala en Android</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeModal('modal-share')" class="p-2 text-sky-100 hover:text-white rounded-xl">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1">
+                <!-- Opción A: Enviar App estándar -->
+                <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 space-y-2.5">
+                    <div class="flex items-start gap-3">
+                        <div class="bg-[#10b981] text-white p-2.5 rounded-xl shrink-0 mt-0.5">
+                            <i data-lucide="send" class="w-5 h-5"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <h4 class="text-sm sm:text-base font-extrabold text-slate-900">Enviar App a un compañero (WhatsApp / Email)</h4>
+                            <p class="text-xs text-slate-600 leading-relaxed mt-0.5">
+                                Genera el archivo <strong>Control_Botiquines_App.html</strong> listo para funcionar sin internet y abre el menú de compartir de tu móvil.
+                            </p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="shareOrDownloadApp(false)" class="w-full py-3 px-4 bg-[#10b981] hover:bg-emerald-600 active:scale-[0.99] text-white rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition shadow-sm">
+                        <i data-lucide="share" class="w-4 h-4"></i>
+                        <span>Compartir / Descargar App Base</span>
+                    </button>
+                </div>
+
+                <!-- Opción B: Compartir con configuración actual -->
+                <div class="bg-sky-50/70 border border-sky-200 rounded-2xl p-4 space-y-2.5">
+                    <div class="flex items-start gap-3">
+                        <div class="bg-[#0f4c81] text-white p-2.5 rounded-xl shrink-0 mt-0.5">
+                            <i data-lucide="copy-plus" class="w-5 h-5"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <h4 class="text-sm sm:text-base font-extrabold text-slate-900">Compartir con mi configuración actual</h4>
+                            <p class="text-xs text-slate-600 leading-relaxed mt-0.5">
+                                Crea una copia personalizada que ya incluye tus <strong><span id="share-kits-count">16</span> botiquines</strong> y <strong><span id="share-items-count">11</span> productos</strong> actuales, pero limpia de revisiones e historial privado.
+                            </p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="shareOrDownloadApp(true)" class="w-full py-3 px-4 bg-[#0f4c81] hover:bg-[#0a3861] active:scale-[0.99] text-white rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition shadow-sm">
+                        <i data-lucide="file-code-2" class="w-4 h-4"></i>
+                        <span>Compartir App con mi Lista Actual</span>
+                    </button>
+                </div>
+
+                <!-- Instrucciones fallback si el navegador descarga el archivo -->
+                <div id="share-fallback-notice" class="hidden bg-amber-50 border border-amber-300 rounded-xl p-3.5 text-xs text-amber-950 space-y-1 animate-slide-down">
+                    <p class="font-extrabold flex items-center gap-1.5">
+                        <i data-lucide="info" class="w-4 h-4 text-amber-600 shrink-0"></i>
+                        <span>Archivo descargado en tu dispositivo</span>
+                    </p>
+                    <p class="leading-relaxed">
+                        Tu navegador ha guardado el archivo en la carpeta <strong>Descargas</strong>. Para enviarlo a un compañero, abre <strong>WhatsApp</strong> o tu correo, pulsa el clip <strong>(Adjuntar → Documento)</strong> y selecciona el archivo descargado.
+                    </p>
+                </div>
+
+                <!-- Guía visual de 3 pasos para Android -->
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+                    <h4 class="text-xs font-extrabold uppercase tracking-wider text-[#0f4c81] flex items-center gap-1.5">
+                        <i data-lucide="smartphone" class="w-4 h-4"></i>
+                        <span>Cómo usar en móvil / tablet Android</span>
+                    </h4>
+                    <ol class="space-y-2.5 text-xs sm:text-sm text-slate-700">
+                        <li class="flex items-start gap-2.5">
+                            <span class="w-5 h-5 rounded-full bg-[#0f4c81] text-white text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5">1</span>
+                            <span>Descarga o abre el archivo <strong>.html</strong> desde WhatsApp, Descargas o Gestor de Archivos eligiendo <strong>Google Chrome</strong> o <strong>Edge</strong>.</span>
+                        </li>
+                        <li class="flex items-start gap-2.5">
+                            <span class="w-5 h-5 rounded-full bg-[#0f4c81] text-white text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5">2</span>
+                            <span>En Chrome, pulsa el menú de los <strong>tres puntos (⋮)</strong> arriba a la derecha y toca <strong>"Añadir a pantalla de inicio"</strong> o la estrella de <strong>Marcadores</strong>.</span>
+                        </li>
+                        <li class="flex items-start gap-2.5">
+                            <span class="w-5 h-5 rounded-full bg-[#0f4c81] text-white text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5">3</span>
+                            <span>¡Listo! Tendrás un icono directo en tu pantalla para abrirla cuando quieras, incluso sin cobertura.</span>
+                        </li>
+                    </ol>
+                </div>
+            </div>
+
+            <div class="p-4 border-t border-slate-200 bg-slate-50 flex justify-end">
+                <button type="button" onclick="closeModal('modal-share')" class="px-5 py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-xl text-sm font-extrabold transition">
+                    Cerrar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. CONSTANTES Y DATOS INICIALES EXACTOS
+        // =========================================================================
+        const INITIAL_KITS = [
+            "SEGURIDAD",
+            "R.P.V",
+            "TEXTIL",
+            "BAZAR (ASEOS)",
+            "DECORACIÓN",
+            "PANADERÍA",
+            "PESCADERÍA",
+            "50%",
+            "CHARCUTERÍA",
+            "PGC",
+            "MANTENIMIENTO",
+            "RECEPCION",
+            "CAJAS",
+            "GASOLINERA",
+            "Botiquín Adicional 1",
+            "Botiquín Adicional 2"
+        ];
+
+        const INITIAL_ITEMS = [
+            "Suero",
+            "Betadine / sustituto",
+            "Esparadrapo",
+            "Gasas",
+            "Tiritas",
+            "Pinzas",
+            "Tijeras",
+            "Apósitos",
+            "Vendas",
+            "Algodón",
+            "Guantes"
+        ];
+
+        const STORAGE_KEYS = {
+            KITS: 'botiquines_app_kits_v2',
+            ITEMS: 'botiquines_app_items_v2',
+            RECORDS: 'botiquines_app_current_records_v2',
+            HISTORY: 'botiquines_app_history_v2',
+            ACTIVE_INDEX: 'botiquines_app_active_index_v2'
+        };
+
+        let state = {
+            kits: [],
+            items: [],
+            records: {},
+            history: [],
+            activeKitIndex: 0,
+            activeTab: 'revision',
+            expandedHistoryIds: {},
+            pendingDeleteHistoryId: null
+        };
+
+        // =========================================================================
+        // 2. INICIALIZACIÓN Y PERSISTENCIA EN LOCALSTORAGE
+        // =========================================================================
+        function initApp() {
+            try {
+                const savedKits = localStorage.getItem(STORAGE_KEYS.KITS);
+                const savedItems = localStorage.getItem(STORAGE_KEYS.ITEMS);
+                const savedRecords = localStorage.getItem(STORAGE_KEYS.RECORDS);
+                const savedHistory = localStorage.getItem(STORAGE_KEYS.HISTORY);
+                const savedIndex = localStorage.getItem(STORAGE_KEYS.ACTIVE_INDEX);
+
+                if (savedKits && savedItems) {
+                    state.kits = JSON.parse(savedKits);
+                    state.items = JSON.parse(savedItems);
+                    state.records = savedRecords ? JSON.parse(savedRecords) : {};
+                    state.history = savedHistory ? JSON.parse(savedHistory) : [];
+                    state.activeKitIndex = savedIndex ? parseInt(savedIndex, 10) : 0;
+                } else {
+                    resetToInitialDefaults(false);
+                }
+            } catch (e) {
+                console.error("Error cargando datos locales:", e);
+                resetToInitialDefaults(false);
+            }
+
+            if (!Array.isArray(state.kits) || state.kits.length === 0) {
+                state.kits = INITIAL_KITS.map((name, i) => ({ id: 'kit_' + (i + 1), name }));
+            }
+            if (!Array.isArray(state.items) || state.items.length === 0) {
+                state.items = INITIAL_ITEMS.map((name, i) => ({ id: 'item_' + (i + 1), name }));
+            }
+            if (isNaN(state.activeKitIndex) || state.activeKitIndex < 0 || state.activeKitIndex >= state.kits.length) {
+                state.activeKitIndex = 0;
+            }
+
+            ensureRecordsIntegrity();
+            persistAll();
+            renderAll();
+        }
+
+        function resetToInitialDefaults(shouldRender = true) {
+            state.kits = INITIAL_KITS.map((name, idx) => ({ id: 'kit_' + (idx + 1), name }));
+            state.items = INITIAL_ITEMS.map((name, idx) => ({ id: 'item_' + (idx + 1), name }));
+            state.records = {};
+            state.activeKitIndex = 0;
+            ensureRecordsIntegrity();
+            persistAll();
+            if (shouldRender) renderAll();
+        }
+
+        function ensureRecordsIntegrity() {
+            state.kits.forEach(kit => {
+                if (!state.records[kit.id]) {
+                    state.records[kit.id] = {};
+                }
+                state.items.forEach(item => {
+                    if (!state.records[kit.id][item.id]) {
+                        state.records[kit.id][item.id] = { status: null, qty: 0 };
+                    }
+                });
+            });
+        }
+
+        function persistAll() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.KITS, JSON.stringify(state.kits));
+                localStorage.setItem(STORAGE_KEYS.ITEMS, JSON.stringify(state.items));
+                localStorage.setItem(STORAGE_KEYS.RECORDS, JSON.stringify(state.records));
+                localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(state.history));
+                localStorage.setItem(STORAGE_KEYS.ACTIVE_INDEX, String(state.activeKitIndex));
+            } catch (e) {
+                console.error("Error guardando en localStorage:", e);
+            }
+        }
+
+        // =========================================================================
+        // 3. NAVEGACIÓN ENTRE LAS 3 PESTAÑAS PRINCIPALES
+        // =========================================================================
+        function switchMainTab(tabName) {
+            state.activeTab = tabName;
+
+            const views = {
+                revision: document.getElementById('view-revision'),
+                pedido: document.getElementById('view-pedido'),
+                historial: document.getElementById('view-historial')
+            };
+
+            const tabs = {
+                revision: document.getElementById('top-tab-revision'),
+                pedido: document.getElementById('top-tab-pedido'),
+                historial: document.getElementById('top-tab-historial')
+            };
+
+            Object.keys(views).forEach(key => {
+                if (key === tabName) {
+                    views[key].classList.remove('hidden');
+                    tabs[key].className = "py-2.5 px-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition bg-white text-[#0f4c81] shadow-sm";
+                } else {
+                    views[key].classList.add('hidden');
+                    tabs[key].className = "py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition text-sky-100 hover:bg-white/10";
+                }
+            });
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            renderAll();
+        }
+
+        // =========================================================================
+        // 4. ACCIONES SOBRE BOTIQUINES Y PRODUCTOS
+        // =========================================================================
+        function selectKit(index) {
+            if (index >= 0 && index < state.kits.length) {
+                state.activeKitIndex = index;
+                persistAll();
+                renderRevisionView();
+                lucide.createIcons();
+                scrollChipIntoView();
+            }
+        }
+
+        function prevKit() {
+            if (state.activeKitIndex > 0) {
+                selectKit(state.activeKitIndex - 1);
+            }
+        }
+
+        function nextKit() {
+            if (state.activeKitIndex < state.kits.length - 1) {
+                selectKit(state.activeKitIndex + 1);
+            } else {
+                switchMainTab('pedido');
+            }
+        }
+
+        function scrollChipIntoView() {
+            const chip = document.getElementById(`chip-kit-${state.activeKitIndex}`);
+            if (chip) {
+                chip.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+            }
+        }
+
+        function setItemStatus(itemId, status) {
+            const kit = state.kits[state.activeKitIndex];
+            const prev = state.records[kit.id][itemId];
+
+            if (status === 'yes') {
+                state.records[kit.id][itemId] = { status: 'yes', qty: 0 };
+            } else if (status === 'no') {
+                const currentQty = (prev && prev.status === 'no' && prev.qty >= 1) ? prev.qty : 1;
+                state.records[kit.id][itemId] = { status: 'no', qty: currentQty };
+            }
+
+            persistAll();
+            renderAll();
+        }
+
+        function changeItemQty(itemId, delta) {
+            const kit = state.kits[state.activeKitIndex];
+            const rec = state.records[kit.id][itemId];
+            if (!rec || rec.status !== 'no') return;
+
+            let nextQty = (parseInt(rec.qty, 10) || 1) + delta;
+            if (nextQty < 1) nextQty = 1;
+            if (nextQty > 999) nextQty = 999;
+
+            state.records[kit.id][itemId].qty = nextQty;
+            persistAll();
+            renderAll();
+        }
+
+        function setDirectItemQty(itemId, val) {
+            const kit = state.kits[state.activeKitIndex];
+            const rec = state.records[kit.id][itemId];
+            if (!rec || rec.status !== 'no') return;
+
+            let parsed = parseInt(val, 10);
+            if (isNaN(parsed) || parsed < 1) parsed = 1;
+            if (parsed > 999) parsed = 999;
+
+            state.records[kit.id][itemId].qty = parsed;
+            persistAll();
+            updateBadgesAndProgress();
+            renderPedidoView();
+        }
+
+        function markAllYes() {
+            const kit = state.kits[state.activeKitIndex];
+            state.items.forEach(item => {
+                state.records[kit.id][item.id] = { status: 'yes', qty: 0 };
+            });
+            persistAll();
+            renderAll();
+            showToast(`Todo marcado como SÍ en ${kit.name}`);
+        }
+
+        function openNewKitModal() {
+            const input = document.getElementById('input-new-kit-name');
+            input.value = '';
+            openModal('modal-new-kit');
+            setTimeout(() => input.focus(), 80);
+        }
+
+        function createNewKit() {
+            const input = document.getElementById('input-new-kit-name');
+            const name = input.value.trim();
+            if (!name) {
+                showToast("Escribe un nombre para el botiquín");
+                return;
+            }
+            const newKit = { id: 'kit_' + Date.now(), name };
+            state.kits.push(newKit);
+            ensureRecordsIntegrity();
+            state.activeKitIndex = state.kits.length - 1;
+            persistAll();
+            closeModal('modal-new-kit');
+            renderAll();
+            scrollChipIntoView();
+            showToast(`Botiquín "${name}" añadido`);
+        }
+
+        function openRenameKitModal() {
+            const kit = state.kits[state.activeKitIndex];
+            const input = document.getElementById('input-rename-kit');
+            input.value = kit.name;
+            openModal('modal-rename-kit');
+            setTimeout(() => input.focus(), 80);
+        }
+
+        function saveRenameKit() {
+            const input = document.getElementById('input-rename-kit');
+            const name = input.value.trim();
+            if (name) {
+                state.kits[state.activeKitIndex].name = name;
+                persistAll();
+                renderAll();
+                showToast("Nombre de botiquín actualizado");
+            }
+            closeModal('modal-rename-kit');
+        }
+
+        function openDeleteKitModal() {
+            if (state.kits.length <= 1) {
+                showToast("Debe haber al menos 1 botiquín activo");
+                return;
+            }
+            const kit = state.kits[state.activeKitIndex];
+            document.getElementById('delete-kit-message').innerHTML =
+                `¿Seguro que quieres eliminar el botiquín <strong>${escapeHtml(kit.name)}</strong> y sus datos actuales?`;
+            openModal('modal-delete-kit');
+        }
+
+        function confirmDeleteKit() {
+            if (state.kits.length <= 1) {
+                closeModal('modal-delete-kit');
+                return;
+            }
+            const removed = state.kits[state.activeKitIndex];
+            delete state.records[removed.id];
+            state.kits.splice(state.activeKitIndex, 1);
+            if (state.activeKitIndex >= state.kits.length) {
+                state.activeKitIndex = state.kits.length - 1;
+            }
+            persistAll();
+            closeModal('modal-delete-kit');
+            renderAll();
+            showToast(`Botiquín "${removed.name}" eliminado`);
+        }
+
+        function openAddProductModal() {
+            const input = document.getElementById('input-quick-product');
+            input.value = '';
+            openModal('modal-add-product');
+            setTimeout(() => input.focus(), 80);
+        }
+
+        function confirmQuickAddProduct() {
+            const input = document.getElementById('input-quick-product');
+            const name = input.value.trim();
+            if (!name) return;
+
+            state.items.push({ id: 'item_' + Date.now(), name });
+            ensureRecordsIntegrity();
+            persistAll();
+            closeModal('modal-add-product');
+            renderAll();
+            showToast(`Producto "${name}" añadido`);
+        }
+
+        // =========================================================================
+        // 5. CÁLCULOS DE PROGRESO Y PEDIDO CONSOLIDADO
+        // =========================================================================
+        function getKitStats(kitId) {
+            const recMap = state.records[kitId] || {};
+            let checked = 0;
+            let missingTypes = 0;
+            let missingUnits = 0;
+
+            state.items.forEach(item => {
+                const r = recMap[item.id];
+                if (r && (r.status === 'yes' || r.status === 'no')) {
+                    checked++;
+                    if (r.status === 'no') {
+                        missingTypes++;
+                        missingUnits += (parseInt(r.qty, 10) || 1);
+                    }
+                }
+            });
+
+            const total = state.items.length;
+            const isComplete = total > 0 && checked === total;
+            const hasMissing = missingTypes > 0;
+
+            return { checked, total, isComplete, hasMissing, missingTypes, missingUnits };
+        }
+
+        function calculateConsolidatedOrder() {
+            let grandTotalUnits = 0;
+            const list = state.items.map(item => {
+                let totalQty = 0;
+                const breakdown = [];
+
+                state.kits.forEach(kit => {
+                    const r = state.records[kit.id]?.[item.id];
+                    if (r && r.status === 'no') {
+                        const qty = parseInt(r.qty, 10) || 1;
+                        totalQty += qty;
+                        breakdown.push({ kitName: kit.name, qty });
+                    }
+                });
+
+                grandTotalUnits += totalQty;
+                return {
+                    itemId: item.id,
+                    itemName: item.name,
+                    totalQty,
+                    breakdown
+                };
+            });
+
+            return { list, grandTotalUnits };
+        }
+
+        // =========================================================================
+        // 6. RENDERIZADO DE TODAS LAS VISTAS
+        // =========================================================================
+        function renderAll() {
+            updateBadgesAndProgress();
+            renderRevisionView();
+            renderPedidoView();
+            renderHistorialView();
+            lucide.createIcons();
+        }
+
+        function updateBadgesAndProgress() {
+            let reviewedKits = 0;
+            state.kits.forEach(k => {
+                if (getKitStats(k.id).isComplete) reviewedKits++;
+            });
+
+            const totalKits = state.kits.length;
+            const pct = totalKits > 0 ? Math.round((reviewedKits / totalKits) * 100) : 0;
+
+            document.getElementById('header-progress').textContent = `${reviewedKits}/${totalKits} revisados`;
+            document.getElementById('progress-text').textContent = `${reviewedKits}/${totalKits} revisados (${pct}%)`;
+            document.getElementById('progress-bar').style.width = `${pct}%`;
+
+            const { grandTotalUnits } = calculateConsolidatedOrder();
+            const pedidoBadge = document.getElementById('badge-pedido-count');
+            if (grandTotalUnits > 0) {
+                pedidoBadge.textContent = grandTotalUnits;
+                pedidoBadge.classList.remove('hidden');
+            } else {
+                pedidoBadge.classList.add('hidden');
+            }
+
+            document.getElementById('badge-historial-count').textContent = state.history.length;
+        }
+
+        function renderRevisionView() {
+            const activeKit = state.kits[state.activeKitIndex];
+            const stats = getKitStats(activeKit.id);
+
+            const selectEl = document.getElementById('kit-select');
+            selectEl.innerHTML = state.kits.map((kit, idx) => {
+                const st = getKitStats(kit.id);
+                const suffix = st.hasMissing
+                    ? ` (Faltan ${st.missingUnits} uds.)`
+                    : (st.isComplete ? ' ✓' : '');
+                return `<option value="${idx}" ${idx === state.activeKitIndex ? 'selected' : ''}>${idx + 1}. ${escapeHtml(kit.name)}${suffix}</option>`;
+            }).join('');
+
+            const chipsEl = document.getElementById('kit-chips');
+            chipsEl.innerHTML = state.kits.map((kit, idx) => {
+                const isSelected = idx === state.activeKitIndex;
+                const st = getKitStats(kit.id);
+
+                let dotColor = 'bg-slate-300';
+                if (st.hasMissing) dotColor = 'bg-[#ef4444]';
+                else if (st.isComplete) dotColor = 'bg-[#10b981]';
+
+                const chipStyle = isSelected
+                    ? 'bg-[#0f4c81] text-white font-extrabold shadow-sm'
+                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200 font-semibold';
+
+                return `
+                    <button type="button" id="chip-kit-${idx}" onclick="selectKit(${idx})"
+                        class="px-3 py-1.5 rounded-xl text-xs whitespace-nowrap flex items-center gap-1.5 transition shrink-0 ${chipStyle}">
+                        <span class="w-2 h-2 rounded-full ${dotColor} shrink-0"></span>
+                        <span>${escapeHtml(kit.name)}</span>
+                    </button>
+                `;
+            }).join('');
+
+            document.getElementById('btn-prev-kit').disabled = state.activeKitIndex === 0;
+            document.getElementById('btn-next-kit').disabled = state.activeKitIndex === state.kits.length - 1;
+            document.getElementById('btn-delete-kit').disabled = state.kits.length <= 1;
+
+            document.getElementById('kit-position-badge').textContent = `#${state.activeKitIndex + 1} de ${state.kits.length}`;
+            document.getElementById('active-kit-heading').textContent = activeKit.name;
+
+            const footerBtn = document.getElementById('btn-footer-next');
+            if (state.activeKitIndex === state.kits.length - 1) {
+                footerBtn.innerHTML = `<span>Ir a Pedido Total</span><i data-lucide="shopping-bag" class="w-4 h-4"></i>`;
+            } else {
+                footerBtn.innerHTML = `<span>Siguiente botiquín</span><i data-lucide="arrow-right" class="w-4 h-4"></i>`;
+            }
+
+            const footerStatus = document.getElementById('active-kit-footer-status');
+            if (stats.hasMissing) {
+                footerStatus.innerHTML = `<span class="text-[#ef4444]">Faltan ${stats.missingTypes} productos (${stats.missingUnits} uds.)</span>`;
+            } else if (stats.isComplete) {
+                footerStatus.innerHTML = `<span class="text-[#10b981] flex items-center gap-1"><i data-lucide="check-circle" class="w-4 h-4"></i> Botiquín revisado al 100%</span>`;
+            } else {
+                footerStatus.innerHTML = `<span class="text-slate-500">Marcados: ${stats.checked} de ${stats.total}</span>`;
+            }
+
+            const itemsContainer = document.getElementById('items-list');
+            itemsContainer.innerHTML = state.items.map(item => {
+                const rec = state.records[activeKit.id]?.[item.id] || { status: null, qty: 0 };
+                const isYes = rec.status === 'yes';
+                const isNo = rec.status === 'no';
+
+                const rowTint = isNo
+                    ? 'bg-red-50/50'
+                    : (isYes ? 'bg-emerald-50/30' : 'bg-white');
+
+                return `
+                    <div class="p-3.5 sm:p-4 transition-colors ${rowTint}">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <span class="w-2.5 h-2.5 rounded-full shrink-0 ${isNo ? 'bg-[#ef4444]' : (isYes ? 'bg-[#10b981]' : 'bg-slate-300')}"></span>
+                                <span class="text-base font-bold text-slate-900 leading-snug">${escapeHtml(item.name)}</span>
+                            </div>
+
+                            <div class="flex items-center justify-between sm:justify-end gap-2.5 flex-wrap">
+
+                                <div class="inline-flex rounded-xl p-1 bg-slate-100 border border-slate-200 shrink-0">
+                                    <button type="button" onclick="setItemStatus('${item.id}', 'yes')"
+                                        class="px-5 py-2.5 rounded-lg text-sm font-extrabold transition flex items-center gap-1.5 ${
+                                            isYes
+                                            ? 'bg-[#10b981] text-white shadow-sm'
+                                            : 'text-slate-600 hover:text-slate-900'
+                                        }">
+                                        <i data-lucide="check" class="w-4 h-4"></i>
+                                        <span>SÍ</span>
+                                    </button>
+                                    <button type="button" onclick="setItemStatus('${item.id}', 'no')"
+                                        class="px-5 py-2.5 rounded-lg text-sm font-extrabold transition flex items-center gap-1.5 ${
+                                            isNo
+                                            ? 'bg-[#ef4444] text-white shadow-sm'
+                                            : 'text-slate-600 hover:text-slate-900'
+                                        }">
+                                        <i data-lucide="x" class="w-4 h-4"></i>
+                                        <span>NO</span>
+                                    </button>
+                                </div>
+
+                                ${isNo ? `
+                                    <div class="flex items-center bg-white border-2 border-[#ef4444] rounded-xl shadow-sm overflow-hidden animate-slide-down">
+                                        <span class="pl-2.5 pr-1.5 text-[11px] font-extrabold uppercase tracking-wide text-[#ef4444]">Pedir:</span>
+                                        <button type="button" onclick="changeItemQty('${item.id}', -1)"
+                                            class="w-10 h-10 flex items-center justify-center bg-red-50 hover:bg-red-100 active:bg-red-200 text-red-900 font-extrabold text-lg transition"
+                                            aria-label="Restar 1">−</button>
+                                        <input type="number" min="1" max="999" value="${rec.qty}"
+                                            onchange="setDirectItemQty('${item.id}', this.value)"
+                                            onfocus="this.select()"
+                                            class="w-12 h-10 text-center font-extrabold text-base text-slate-900 bg-white outline-none border-x border-red-200" />
+                                        <button type="button" onclick="changeItemQty('${item.id}', 1)"
+                                            class="w-10 h-10 flex items-center justify-center bg-red-50 hover:bg-red-100 active:bg-red-200 text-red-900 font-extrabold text-lg transition"
+                                            aria-label="Sumar 1">+</button>
+                                    </div>
+                                ` : ''}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderPedidoView() {
+            const { list, grandTotalUnits } = calculateConsolidatedOrder();
+
+            document.getElementById('pedido-grand-total').textContent = grandTotalUnits;
+
+            let reviewedKits = 0;
+            state.kits.forEach(k => { if (getKitStats(k.id).isComplete) reviewedKits++; });
+            document.getElementById('pedido-subtitle').textContent =
+                `${reviewedKits} de ${state.kits.length} botiquines revisados completamente`;
+
+            const container = document.getElementById('pedido-list');
+            container.innerHTML = list.map(entry => {
+                const hasOrder = entry.totalQty > 0;
+                const detailStr = entry.breakdown.map(b => `${b.kitName} (${b.qty})`).join(' · ');
+
+                return `
+                    <div class="p-4 flex items-start justify-between gap-3 ${hasOrder ? 'bg-red-50/35' : 'opacity-60'}">
+                        <div class="min-w-0 flex-1">
+                            <p class="font-extrabold text-sm sm:text-base ${hasOrder ? 'text-slate-900' : 'text-slate-500'}">
+                                ${escapeHtml(entry.itemName)}
+                            </p>
+                            ${hasOrder
+                                ? `<p class="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed">${escapeHtml(detailStr)}</p>`
+                                : `<p class="text-xs text-slate-400 mt-0.5">Stock completo en todos los botiquines</p>`
+                            }
+                        </div>
+                        <div class="shrink-0">
+                            <span class="inline-flex items-center justify-center min-w-[3.2rem] px-3 py-1.5 rounded-xl text-sm font-black ${
+                                hasOrder
+                                ? 'bg-[#ef4444] text-white shadow-sm'
+                                : 'bg-slate-100 text-slate-400'
+                            }">
+                                ${entry.totalQty} uds.
+                            </span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderHistorialView() {
+            const container = document.getElementById('historial-list');
+            const btnAllPdf = document.getElementById('btn-download-all-pdf');
+
+            if (state.history.length === 0) {
+                btnAllPdf.disabled = true;
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-2">
+                        <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                            <i data-lucide="folder-open" class="w-6 h-6"></i>
+                        </div>
+                        <h3 class="text-base font-extrabold text-slate-800">Aún no hay revisiones guardadas</h3>
+                        <p class="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
+                            Cuando termines de revisar los botiquines, ve a la pestaña <strong>Pedido Total</strong> y pulsa <strong>"Guardar Revisión en Historial"</strong> para conservar el registro y descargarlo en PDF.
+                        </p>
+                    </div>
+                `;
+                return;
+            }
+
+            btnAllPdf.disabled = false;
+
+            container.innerHTML = state.history.map(record => {
+                const isExpanded = !!state.expandedHistoryIds[record.id];
+
+                let expandedHtml = '';
+                if (isExpanded) {
+                    const orderLines = record.orderSummary.filter(o => o.totalQty > 0);
+                    const summaryChips = orderLines.length > 0
+                        ? orderLines.map(o => `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-red-50 text-[#ef4444] border border-red-200 text-xs font-extrabold">${escapeHtml(o.itemName)}: ${o.totalQty} uds.</span>`).join(' ')
+                        : `<span class="text-xs font-bold text-[#10b981]">Sin faltas de material en esta revisión.</span>`;
+
+                    const kitsTextBlocks = record.kitsSnapshot.map(kSnap => {
+                        const itemsLines = kSnap.items.map(it => {
+                            if (it.status === 'yes') {
+                                return `<div class="flex justify-between py-1 text-xs border-b border-slate-100 last:border-0">
+                                    <span class="text-slate-700 font-medium">${escapeHtml(it.name)}</span>
+                                    <span class="font-extrabold text-[#10b981]">SÍ (OK)</span>
+                                </div>`;
+                            } else if (it.status === 'no') {
+                                return `<div class="flex justify-between py-1 text-xs border-b border-slate-100 last:border-0 bg-red-50/60 px-1.5 rounded">
+                                    <span class="text-slate-900 font-bold">${escapeHtml(it.name)}</span>
+                                    <span class="font-extrabold text-[#ef4444]">NO — Pedir ${it.qty} uds.</span>
+                                </div>`;
+                            } else {
+                                return `<div class="flex justify-between py-1 text-xs border-b border-slate-100 last:border-0">
+                                    <span class="text-slate-400">${escapeHtml(it.name)}</span>
+                                    <span class="font-semibold text-slate-400">Sin revisar</span>
+                                </div>`;
+                            }
+                        }).join('');
+
+                        return `
+                            <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80">
+                                <div class="flex items-center justify-between mb-2 pb-1.5 border-b border-slate-200">
+                                    <h5 class="font-extrabold text-xs sm:text-sm text-[#0f4c81]">${escapeHtml(kSnap.kitName)}</h5>
+                                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-md ${
+                                        kSnap.missingUnits > 0 ? 'bg-red-100 text-[#ef4444]' : 'bg-emerald-100 text-[#10b981]'
+                                    }">
+                                        ${kSnap.missingUnits > 0 ? `Faltan ${kSnap.missingUnits} uds.` : 'Completo'}
+                                    </span>
+                                </div>
+                                <div class="space-y-0.5">${itemsLines}</div>
+                            </div>
+                        `;
+                    }).join('');
+
+                    expandedHtml = `
+                        <div class="border-t border-slate-200 p-4 bg-white space-y-4 animate-slide-down">
+                            <div>
+                                <p class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">Resumen Total Solicitado</p>
+                                <div class="flex flex-wrap gap-1.5">${summaryChips}</div>
+                            </div>
+                            <div>
+                                <p class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">Registro Detallado por Botiquín</p>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                    ${kitsTextBlocks}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                return `
+                    <article class="bg-white rounded-2xl shadow-sm border border-slate-200/90 overflow-hidden">
+                        <div class="p-4 sm:p-5">
+                            <div class="flex flex-wrap items-start justify-between gap-3">
+                                <div class="space-y-1 min-w-0 flex-1">
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-50 text-[#0f4c81] font-extrabold text-xs sm:text-sm">
+                                            <i data-lucide="calendar-clock" class="w-4 h-4"></i>
+                                            ${escapeHtml(record.timestamp)}
+                                        </span>
+                                        <span class="text-xs font-bold text-slate-500">
+                                            ${record.reviewedCount}/${record.totalKits} botiquines revisados
+                                        </span>
+                                    </div>
+                                    ${record.note ? `
+                                        <p class="text-xs sm:text-sm text-slate-700 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200/70 mt-1.5">
+                                            <strong>Nota:</strong> ${escapeHtml(record.note)}
+                                        </p>
+                                    ` : ''}
+                                </div>
+
+                                <div class="shrink-0 text-right">
+                                    <span class="inline-block px-3 py-1 rounded-xl text-xs sm:text-sm font-black ${
+                                        record.totalUnits > 0 ? 'bg-[#ef4444] text-white' : 'bg-[#10b981] text-white'
+                                    }">
+                                        ${record.totalUnits} uds. pedidas
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                                <button type="button" onclick="toggleHistoryExpand('${record.id}')" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition">
+                                    <i data-lucide="${isExpanded ? 'chevron-up' : 'eye'}" class="w-4 h-4"></i>
+                                    <span>${isExpanded ? 'Ocultar detalle' : 'Ver registro completo'}</span>
+                                </button>
+
+                                <div class="flex items-center gap-2">
+                                    <button type="button" onclick="downloadSingleHistoryPDF('${record.id}')" class="px-3.5 py-2 bg-[#0f4c81] hover:bg-[#0a3861] active:scale-95 text-white rounded-xl text-xs sm:text-sm font-extrabold flex items-center gap-1.5 transition shadow-sm">
+                                        <i data-lucide="file-down" class="w-4 h-4"></i>
+                                        <span>Descargar PDF</span>
+                                    </button>
+                                    <button type="button" onclick="openDeleteHistoryModal('${record.id}')" class="p-2 bg-red-50 hover:bg-red-100 active:scale-95 text-[#ef4444] rounded-xl transition" title="Eliminar registro">
+                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        ${expandedHtml}
+                    </article>
+                `;
+            }).join('');
+        }
+
+        // =========================================================================
+        // 7. GUARDAR REVISIÓN EN HISTORIAL
+        // =========================================================================
+        function formatSpanishDateTime(dateObj) {
+            const pad = n => String(n).padStart(2, '0');
+            const dd = pad(dateObj.getDate());
+            const mm = pad(dateObj.getMonth() + 1);
+            const yyyy = dateObj.getFullYear();
+            const hh = pad(dateObj.getHours());
+            const min = pad(dateObj.getMinutes());
+            return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
+        }
+
+        function openSaveHistoryModal() {
+            const nowStr = formatSpanishDateTime(new Date());
+            document.getElementById('save-history-datetime').textContent = `Fecha y hora: ${nowStr}`;
+
+            let reviewedKits = 0;
+            state.kits.forEach(k => { if (getKitStats(k.id).isComplete) reviewedKits++; });
+            const { grandTotalUnits } = calculateConsolidatedOrder();
+
+            document.getElementById('save-history-summary-box').innerHTML = `
+                <div class="flex justify-between"><span>Botiquines revisados:</span> <strong>${reviewedKits} de ${state.kits.length}</strong></div>
+                <div class="flex justify-between"><span>Total unidades solicitadas:</span> <strong class="text-[#ef4444]">${grandTotalUnits} uds.</strong></div>
+            `;
+
+            document.getElementById('input-history-note').value = '';
+            document.getElementById('checkbox-reset-after-save').checked = true;
+            openModal('modal-save-history');
+        }
+
+        function confirmSaveHistory() {
+            const nowStr = formatSpanishDateTime(new Date());
+            const note = document.getElementById('input-history-note').value.trim();
+            const shouldReset = document.getElementById('checkbox-reset-after-save').checked;
+
+            const { list, grandTotalUnits } = calculateConsolidatedOrder();
+            let reviewedKits = 0;
+
+            const kitsSnapshot = state.kits.map(kit => {
+                const stats = getKitStats(kit.id);
+                if (stats.isComplete) reviewedKits++;
+
+                const itemsDetail = state.items.map(item => {
+                    const rec = state.records[kit.id]?.[item.id] || { status: null, qty: 0 };
+                    return {
+                        name: item.name,
+                        status: rec.status,
+                        qty: rec.status === 'no' ? (parseInt(rec.qty, 10) || 1) : 0
+                    };
+                });
+
+                return {
+                    kitName: kit.name,
+                    isComplete: stats.isComplete,
+                    missingUnits: stats.missingUnits,
+                    items: itemsDetail
+                };
+            });
+
+            const historyEntry = {
+                id: 'hist_' + Date.now(),
+                timestamp: nowStr,
+                note,
+                reviewedCount: reviewedKits,
+                totalKits: state.kits.length,
+                totalUnits: grandTotalUnits,
+                orderSummary: list.map(i => ({
+                    itemName: i.itemName,
+                    totalQty: i.totalQty,
+                    breakdown: i.breakdown
+                })),
+                kitsSnapshot
+            };
+
+            state.history.unshift(historyEntry);
+            state.expandedHistoryIds[historyEntry.id] = true;
+
+            if (shouldReset) {
+                state.records = {};
+                ensureRecordsIntegrity();
+                state.activeKitIndex = 0;
+            }
+
+            persistAll();
+            closeModal('modal-save-history');
+            switchMainTab('historial');
+            showToast("Revisión guardada en el historial");
+        }
+
+        function toggleHistoryExpand(id) {
+            state.expandedHistoryIds[id] = !state.expandedHistoryIds[id];
+            renderHistorialView();
+            lucide.createIcons();
+        }
+
+        function openDeleteHistoryModal(id) {
+            state.pendingDeleteHistoryId = id;
+            openModal('modal-delete-history');
+        }
+
+        function confirmDeleteHistoryRecord() {
+            if (state.pendingDeleteHistoryId) {
+                state.history = state.history.filter(h => h.id !== state.pendingDeleteHistoryId);
+                delete state.expandedHistoryIds[state.pendingDeleteHistoryId];
+                state.pendingDeleteHistoryId = null;
+                persistAll();
+                renderAll();
+                showToast("Registro histórico eliminado");
+            }
+            closeModal('modal-delete-history');
+        }
+
+        // =========================================================================
+        // 8. GENERACIÓN DE PDF PROFESIONAL CON jsPDF
+        // =========================================================================
+        function renderRecordIntoPDF(doc, record, isFirstPage) {
+            if (!isFirstPage) {
+                doc.addPage();
+            }
+
+            const pageWidth = doc.internal.pageSize.getWidth();
+            const pageHeight = doc.internal.pageSize.getHeight();
+            const margin = 14;
+            const usableWidth = pageWidth - margin * 2;
+            let y = 16;
+
+            const checkPageBreak = (neededHeight = 10) => {
+                if (y + neededHeight > pageHeight - 16) {
+                    doc.addPage();
+                    y = 16;
+                }
+            };
+
+            doc.setFillColor(15, 76, 129);
+            doc.roundedRect(margin, y, usableWidth, 22, 3, 3, 'F');
+
+            doc.setTextColor(255, 255, 255);
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(14);
+            doc.text("INFORME DE REVISIÓN DE BOTIQUINES", margin + 5, y + 9);
+
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(9.5);
+            doc.text(
+                `Fecha y hora: ${record.timestamp}   |   Revisados: ${record.reviewedCount}/${record.totalKits}   |   Total pedido: ${record.totalUnits} uds.`,
+                margin + 5,
+                y + 16.5
+            );
+            y += 28;
+
+            if (record.note) {
+                checkPageBreak(14);
+                doc.setFillColor(241, 245, 249);
+                doc.roundedRect(margin, y, usableWidth, 11, 2, 2, 'F');
+                doc.setTextColor(30, 41, 59);
+                doc.setFont("helvetica", "bold");
+                doc.setFontSize(9);
+                const noteLines = doc.splitTextToSize(`Observaciones: ${record.note}`, usableWidth - 6);
+                doc.text(noteLines, margin + 3, y + 6.5);
+                y += Math.max(13, noteLines.length * 5 + 6);
+            }
+
+            checkPageBreak(18);
+            doc.setTextColor(15, 76, 129);
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(11);
+            doc.text("1. RESUMEN TOTAL DE ARTÍCULOS A SOLICITAR", margin, y);
+            y += 5;
+
+            const neededItems = record.orderSummary.filter(i => i.totalQty > 0);
+            if (neededItems.length === 0) {
+                doc.setTextColor(16, 185, 129);
+                doc.setFont("helvetica", "bold");
+                doc.setFontSize(9.5);
+                doc.text("Todos los botiquines están completos. No es necesario solicitar material.", margin, y + 4);
+                y += 12;
+            } else {
+                doc.setFillColor(226, 232, 240);
+                doc.rect(margin, y, usableWidth, 7, 'F');
+                doc.setTextColor(15, 23, 42);
+                doc.setFont("helvetica", "bold");
+                doc.setFontSize(8.5);
+                doc.text("ARTÍCULO", margin + 3, y + 4.8);
+                doc.text("DESGLOSE POR BOTIQUÍN", margin + 52, y + 4.8);
+                doc.text("TOTAL", pageWidth - margin - 15, y + 4.8);
+                y += 7;
+
+                neededItems.forEach((item, idx) => {
+                    const detailText = item.breakdown.map(b => `${b.kitName} (${b.qty})`).join(', ');
+                    const wrappedDetail = doc.splitTextToSize(detailText, usableWidth - 72);
+                    const rowHeight = Math.max(7, wrappedDetail.length * 4.5 + 3);
+
+                    checkPageBreak(rowHeight + 2);
+
+                    if (idx % 2 === 1) {
+                        doc.setFillColor(248, 250, 252);
+                        doc.rect(margin, y, usableWidth, rowHeight, 'F');
+                    }
+
+                    doc.setTextColor(15, 23, 42);
+                    doc.setFont("helvetica", "bold");
+                    doc.setFontSize(8.5);
+                    doc.text(item.itemName, margin + 3, y + 4.8);
+
+                    doc.setFont("helvetica", "normal");
+                    doc.setTextColor(71, 85, 105);
+                    doc.text(wrappedDetail, margin + 52, y + 4.8);
+
+                    doc.setFont("helvetica", "bold");
+                    doc.setTextColor(239, 68, 68);
+                    doc.text(`${item.totalQty} uds.`, pageWidth - margin - 16, y + 4.8);
+
+                    y += rowHeight;
+                });
+                y += 6;
+            }
+
+            checkPageBreak(16);
+            doc.setTextColor(15, 76, 129);
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(11);
+            doc.text("2. DESGLOSE COMPLETO BOTIQUÍN POR BOTIQUÍN", margin, y);
+            y += 6;
+
+            record.kitsSnapshot.forEach(kSnap => {
+                const blockHeight = 9 + kSnap.items.length * 5.2 + 4;
+                checkPageBreak(blockHeight);
+
+                doc.setFillColor(241, 245, 249);
+                doc.roundedRect(margin, y, usableWidth, 7.5, 1.5, 1.5, 'F');
+
+                doc.setTextColor(15, 76, 129);
+                doc.setFont("helvetica", "bold");
+                doc.setFontSize(9.5);
+                doc.text(kSnap.kitName, margin + 3, y + 5.2);
+
+                if (kSnap.missingUnits > 0) {
+                    doc.setTextColor(239, 68, 68);
+                    doc.text(`Faltan ${kSnap.missingUnits} uds.`, pageWidth - margin - 28, y + 5.2);
+                } else {
+                    doc.setTextColor(16, 185, 129);
+                    doc.text("OK / Completo", pageWidth - margin - 26, y + 5.2);
+                }
+                y += 8.5;
+
+                kSnap.items.forEach(it => {
+                    checkPageBreak(6);
+                    doc.setFontSize(8.5);
+
+                    if (it.status === 'yes') {
+                        doc.setFont("helvetica", "normal");
+                        doc.setTextColor(51, 65, 85);
+                        doc.text(`• ${it.name}`, margin + 5, y + 3.8);
+                        doc.setFont("helvetica", "bold");
+                        doc.setTextColor(16, 185, 129);
+                        doc.text("SÍ (Tiene)", pageWidth - margin - 35, y + 3.8);
+                    } else if (it.status === 'no') {
+                        doc.setFillColor(254, 242, 242);
+                        doc.rect(margin + 2, y, usableWidth - 4, 5, 'F');
+                        doc.setFont("helvetica", "bold");
+                        doc.setTextColor(15, 23, 42);
+                        doc.text(`• ${it.name}`, margin + 5, y + 3.8);
+                        doc.setTextColor(239, 68, 68);
+                        doc.text(`NO — Pedir: ${it.qty} uds.`, pageWidth - margin - 35, y + 3.8);
+                    } else {
+                        doc.setFont("helvetica", "normal");
+                        doc.setTextColor(148, 163, 184);
+                        doc.text(`• ${it.name}`, margin + 5, y + 3.8);
+                        doc.text("Sin revisar", pageWidth - margin - 35, y + 3.8);
+                    }
+                    y += 5.2;
+                });
+
+                y += 4;
+            });
+        }
+
+        function downloadSingleHistoryPDF(recordId) {
+            const record = state.history.find(r => r.id === recordId);
+            if (!record) return;
+
+            if (!window.jspdf || !window.jspdf.jsPDF) {
+                showToast("Cargando generador PDF, inténtalo de nuevo");
+                return;
+            }
+
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+
+            renderRecordIntoPDF(doc, record, true);
+
+            const safeDate = record.timestamp.replace(/[\/\s:]/g, '-');
+            doc.save(`Revision_Botiquines_${safeDate}.pdf`);
+            showToast("PDF descargado correctamente");
+        }
+
+        function downloadAllHistoryPDF() {
+            if (state.history.length === 0) return;
+
+            if (!window.jspdf || !window.jspdf.jsPDF) {
+                showToast("Cargando generador PDF, inténtalo de nuevo");
+                return;
+            }
+
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+
+            state.history.forEach((record, index) => {
+                renderRecordIntoPDF(doc, record, index === 0);
+            });
+
+            const today = new Date().toISOString().slice(0, 10);
+            doc.save(`Historial_Completo_Botiquines_${today}.pdf`);
+            showToast("PDF con todo el historial descargado");
+        }
+
+        // =========================================================================
+        // 9. COPIAR WHATSAPP/EMAIL Y EXPORTAR CSV
+        // =========================================================================
+        function copyOrderToClipboard() {
+            const { list, grandTotalUnits } = calculateConsolidatedOrder();
+            const needed = list.filter(i => i.totalQty > 0);
+
+            if (needed.length === 0) {
+                showToast("No hay artículos pendientes de pedir");
+                return;
+            }
+
+            const nowStr = formatSpanishDateTime(new Date());
+            let text = `📋 *PEDIDO REPOSICIÓN BOTIQUINES (${nowStr})*\n\n`;
+            needed.forEach(item => {
+                const detail = item.breakdown.map(b => `${b.kitName}: ${b.qty}`).join(' | ');
+                text += `• *${item.itemName}: ${item.totalQty} uds.* (${detail})\n`;
+            });
+            text += `\n📦 *TOTAL ARTÍCULOS A SOLICITAR: ${grandTotalUnits} uds.*`;
+
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+
+            try {
+                document.execCommand('copy');
+                showToast("Resumen copiado para WhatsApp / Email");
+            } catch (e) {
+                showToast("No se pudo copiar al portapapeles");
+            }
+            document.body.removeChild(ta);
+        }
+
+        function exportToCSV() {
+            const { list, grandTotalUnits } = calculateConsolidatedOrder();
+            const sep = ";";
+            const rows = [];
+
+            const header = ["ARTÍCULO", ...state.kits.map(k => `"${k.name.replace(/"/g, '""')}"`), "TOTAL A PEDIR"];
+            rows.push(header.join(sep));
+
+            state.items.forEach((item, idx) => {
+                const cells = [`"${item.name.replace(/"/g, '""')}"`];
+                state.kits.forEach(kit => {
+                    const r = state.records[kit.id]?.[item.id];
+                    if (!r || r.status === null) cells.push("");
+                    else if (r.status === 'yes') cells.push("OK");
+                    else cells.push(r.qty);
+                });
+                cells.push(list[idx].totalQty);
+                rows.push(cells.join(sep));
+            });
+
+            const totalsRow = ["TOTAL UNIDADES", ...state.kits.map(k => getKitStats(k.id).missingUnits), grandTotalUnits];
+            rows.push(totalsRow.join(sep));
+
+            const csvContent = "\uFEFF" + rows.join("\n");
+            const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+
+            const dateStr = new Date().toISOString().slice(0, 10);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Control_Botiquines_${dateStr}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            showToast("Archivo CSV descargado");
+        }
+
+        // =========================================================================
+        // 10. MODALES DE CONFIGURACIÓN GLOBAL, REINICIO Y COMPARTIR
+        // =========================================================================
+        function openModal(id) {
+            const el = document.getElementById(id);
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        }
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+
+        function openResetModal() {
+            openModal('modal-reset');
+        }
+
+        function confirmResetCurrent() {
+            state.records = {};
+            ensureRecordsIntegrity();
+            state.activeKitIndex = 0;
+            persistAll();
+            closeModal('modal-reset');
+            renderAll();
+            showToast("Revisión actual reiniciada");
+        }
+
+        function openConfigModal() {
+            renderConfigLists();
+            openModal('modal-config');
+            lucide.createIcons();
+        }
+
+        function renderConfigLists() {
+            document.getElementById('config-kits-count').textContent = state.kits.length;
+            document.getElementById('config-items-count').textContent = state.items.length;
+
+            const kitsEl = document.getElementById('config-kits-list');
+            kitsEl.innerHTML = state.kits.map((kit, idx) => `
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-extrabold text-slate-400 w-6 text-right">${idx + 1}.</span>
+                    <input type="text" data-kit-id="${kit.id}" value="${escapeHtml(kit.name)}"
+                        class="cfg-kit-inp flex-1 px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold text-slate-800 focus:border-[#0f4c81] outline-none" />
+                    ${state.kits.length > 1 ? `
+                        <button type="button" onclick="deleteKitFromConfig('${kit.id}')" class="p-2 text-[#ef4444] hover:bg-red-50 rounded-xl transition" title="Eliminar botiquín">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    ` : ''}
+                </div>
+            `).join('');
+
+            const itemsEl = document.getElementById('config-items-list');
+            itemsEl.innerHTML = state.items.map((item, idx) => `
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-extrabold text-slate-400 w-6 text-right">${idx + 1}.</span>
+                    <input type="text" data-item-id="${item.id}" value="${escapeHtml(item.name)}"
+                        class="cfg-item-inp flex-1 px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold text-slate-800 focus:border-[#0f4c81] outline-none" />
+                    ${state.items.length > 1 ? `
+                        <button type="button" onclick="deleteItemFromConfig('${item.id}')" class="p-2 text-[#ef4444] hover:bg-red-50 rounded-xl transition" title="Eliminar producto">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    ` : ''}
+                </div>
+            `).join('');
+
+            lucide.createIcons();
+        }
+
+        function syncConfigInputs() {
+            document.querySelectorAll('.cfg-kit-inp').forEach(inp => {
+                const id = inp.getAttribute('data-kit-id');
+                const target = state.kits.find(k => k.id === id);
+                if (target && inp.value.trim()) target.name = inp.value.trim();
+            });
+            document.querySelectorAll('.cfg-item-inp').forEach(inp => {
+                const id = inp.getAttribute('data-item-id');
+                const target = state.items.find(i => i.id === id);
+                if (target && inp.value.trim()) target.name = inp.value.trim();
+            });
+        }
+
+        function addKitFromConfig() {
+            const inp = document.getElementById('config-new-kit-input');
+            const name = inp.value.trim();
+            if (!name) return;
+
+            syncConfigInputs();
+            state.kits.push({ id: 'kit_' + Date.now(), name });
+            ensureRecordsIntegrity();
+            inp.value = '';
+            renderConfigLists();
+        }
+
+        function deleteKitFromConfig(kitId) {
+            if (state.kits.length <= 1) return;
+            syncConfigInputs();
+            delete state.records[kitId];
+            state.kits = state.kits.filter(k => k.id !== kitId);
+            if (state.activeKitIndex >= state.kits.length) {
+                state.activeKitIndex = state.kits.length - 1;
+            }
+            renderConfigLists();
+        }
+
+        function addItemFromConfig() {
+            const inp = document.getElementById('config-new-item-input');
+            const name = inp.value.trim();
+            if (!name) return;
+
+            syncConfigInputs();
+            state.items.push({ id: 'item_' + Date.now(), name });
+            ensureRecordsIntegrity();
+            inp.value = '';
+            renderConfigLists();
+        }
+
+        function deleteItemFromConfig(itemId) {
+            if (state.items.length <= 1) return;
+            syncConfigInputs();
+            state.items = state.items.filter(i => i.id !== itemId);
+            renderConfigLists();
+        }
+
+        function saveConfigModal() {
+            syncConfigInputs();
+            persistAll();
+            closeModal('modal-config');
+            renderAll();
+            showToast("Cambios guardados");
+        }
+
+        function restoreFactoryDefaults() {
+            resetToInitialDefaults(false);
+            renderConfigLists();
+            renderAll();
+            showToast("Lista original restaurada");
+        }
+
+        function openShareModal() {
+            document.getElementById('share-kits-count').textContent = state.kits.length;
+            document.getElementById('share-items-count').textContent = state.items.length;
+            document.getElementById('share-fallback-notice').classList.add('hidden');
+            openModal('modal-share');
+            lucide.createIcons();
+        }
+
+        function buildStandaloneHTML(useCustomConfig) {
+            const docClone = document.documentElement.cloneNode(true);
+
+            ['modal-new-kit', 'modal-rename-kit', 'modal-delete-kit', 'modal-add-product',
+             'modal-save-history', 'modal-delete-history', 'modal-reset', 'modal-config', 'modal-share']
+                .forEach(modalId => {
+                    const m = docClone.querySelector('#' + modalId);
+                    if (m) {
+                        m.classList.add('hidden');
+                        m.classList.remove('flex');
+                    }
+                });
+
+            let htmlSource = "<!DOCTYPE html>\n" + docClone.outerHTML;
+
+            if (useCustomConfig) {
+                const customKitsArray = state.kits.map(k => k.name);
+                const customItemsArray = state.items.map(i => i.name);
+
+                htmlSource = htmlSource.replace(
+                    /const INITIAL_KITS = \[[\s\S]*?\];/,
+                    `const INITIAL_KITS = ${JSON.stringify(customKitsArray, null, 12)};`
+                );
+                htmlSource = htmlSource.replace(
+                    /const INITIAL_ITEMS = \[[\s\S]*?\];/,
+                    `const INITIAL_ITEMS = ${JSON.stringify(customItemsArray, null, 12)};`
+                );
+            }
+
+            return htmlSource;
+        }
+
+        async function shareOrDownloadApp(useCustomConfig) {
+            const htmlContent = buildStandaloneHTML(useCustomConfig);
+            const fileName = useCustomConfig
+                ? 'Control_Botiquines_Personalizado.html'
+                : 'Control_Botiquines_App.html';
+
+            const fileBlob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+            const fileObj = new File([fileBlob], fileName, { type: 'text/html' });
+
+            if (navigator.canShare && navigator.canShare({ files: [fileObj] })) {
+                try {
+                    await navigator.share({
+                        title: 'Control de Botiquines',
+                        text: 'Te paso la app de Control de Botiquines. Ábrela en Chrome o Edge en tu móvil o tablet.',
+                        files: [fileObj]
+                    });
+                    showToast("Menú de compartir abierto");
+                    return;
+                } catch (err) {
+                    if (err && err.name === 'AbortError') {
+                        return;
+                    }
+                }
+            }
+
+            const url = URL.createObjectURL(fileBlob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = fileName;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            document.getElementById('share-fallback-notice').classList.remove('hidden');
+            lucide.createIcons();
+            showToast(`Descargado: ${fileName}`);
+        }
+
+        function exportBackupJSON() {
+            syncConfigInputs();
+            const backupPayload = {
+                app: "Control de Botiquines",
+                version: 2,
+                exportedAt: new Date().toISOString(),
+                kits: state.kits,
+                items: state.items,
+                records: state.records,
+                history: state.history
+            };
+
+            const jsonStr = JSON.stringify(backupPayload, null, 2);
+            const blob = new Blob([jsonStr], { type: "application/json;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+            const dateStr = new Date().toISOString().slice(0, 10);
+
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Backup_Botiquines_${dateStr}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            showToast("Copia de seguridad (.json) exportada");
+        }
+
+        function triggerImportBackupJSON() {
+            const fileInput = document.getElementById('input-import-json');
+            fileInput.value = '';
+            fileInput.click();
+        }
+
+        function handleImportBackupJSON(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (!Array.isArray(parsed.kits) || !Array.isArray(parsed.items) || parsed.kits.length === 0 || parsed.items.length === 0) {
+                        showToast("El archivo JSON no tiene un formato válido");
+                        return;
+                    }
+
+                    state.kits = parsed.kits;
+                    state.items = parsed.items;
+                    state.records = parsed.records && typeof parsed.records === 'object' ? parsed.records : {};
+                    state.history = Array.isArray(parsed.history) ? parsed.history : [];
+                    state.activeKitIndex = 0;
+
+                    ensureRecordsIntegrity();
+                    persistAll();
+                    renderConfigLists();
+                    renderAll();
+                    showToast("Datos importados correctamente");
+                } catch (err) {
+                    console.error("Error al importar JSON:", err);
+                    showToast("Error al leer el archivo de copia de seguridad");
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // =========================================================================
+        // 11. UTILIDADES
+        // =========================================================================
+        let toastTimer = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').textContent = msg;
+            toast.classList.remove('opacity-0', 'translate-y-4');
+            toast.classList.add('opacity-100', 'translate-y-0');
+
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-4');
+                toast.classList.remove('opacity-100', 'translate-y-0');
+            }, 2600);
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
